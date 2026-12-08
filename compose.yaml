@@ -1,0 +1,84 @@
+name: sistemas-distribuidos
+
+services:
+  haproxy:
+    image: haproxy:3.2-alpine
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    depends_on:
+      web1:
+        condition: service_healthy
+      web2:
+        condition: service_healthy
+
+  web1:
+    build: ./web
+    environment:
+      WEB_NAME: WEB-01
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  web2:
+    build: ./web
+    environment:
+      WEB_NAME: WEB-02
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  node1:
+    build: ./node
+    ports:
+      - "127.0.0.1:5101:5001"
+    environment:
+      NODE_NAME: NODE-01
+      NODE_ROLE: coordinator
+    volumes:
+      - blockchain1:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  node2:
+    build: ./node
+    ports:
+      - "127.0.0.1:5102:5001"
+    environment:
+      NODE_NAME: NODE-02
+      NODE_ROLE: replica
+    volumes:
+      - blockchain2:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  node3:
+    build: ./node
+    ports:
+      - "127.0.0.1:5103:5001"
+    environment:
+      NODE_NAME: NODE-03
+      NODE_ROLE: replica
+    volumes:
+      - blockchain3:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  blockchain1:
+  blockchain2:
+  blockchain3:
