@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro de Imóveis</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 1100px; margin: 0 auto; padding: 16px; color: #222; }
+    h1 { margin-bottom: 4px; }
+    h2 { margin-top: 32px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+    th { background: #f4f4f4; }
+    form { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+    input { padding: 6px; }
+    button { padding: 6px 12px; cursor: pointer; }
+    code { font-size: 12px; }
+    .server { background: #eef4ff; border: 1px solid #b8cdf5; padding: 8px 12px; border-radius: 4px; }
+    .msg { background: #e8f6e8; border: 1px solid #9fd09f; padding: 8px 12px; border-radius: 4px; }
+    .err { background: #fbeaea; border: 1px solid #e3a3a3; padding: 8px 12px; border-radius: 4px; }
+    .up { color: #1a7f1a; font-weight: bold; }
+    .down { color: #b42318; font-weight: bold; }
+    .forms { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    @media (max-width: 700px) { .forms { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Registro de Imóveis</h1>
+  <p class="server">
+    Requisição atendida pelo servidor <strong>{{ web_name }}</strong>
+    {% if read_node %} · dados lidos do nó <strong>{{ read_node }}</strong>{% endif %}
+  </p>
+
+  {% if msg %}<p class="msg">✔ {{ msg }}</p>{% endif %}
+  {% if err %}<p class="err">✘ {{ err }}</p>{% endif %}
+  {% if read_error %}<p class="err">✘ Leitura indisponível: {{ read_error }}</p>{% endif %}
+
+  <h2>Nós da blockchain</h2>
+  <table>
+    <tr><th>Nó</th><th>Papel</th><th>Situação</th></tr>
+    {% for n in nodes %}
+    <tr>
+      <td>{{ n.node }}</td>
+      <td>{{ "Coordenador" if n.role == "coordinator" else ("Réplica" if n.role == "replica" else "-") }}</td>
+      <td class="{{ 'up' if n.up else 'down' }}">{{ "Disponível" if n.up else "Indisponível" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <div class="forms">
+    <div>
+      <h2>Cadastrar imóvel</h2>
+      <form method="post" action="/register">
+        <input name="propertyId" placeholder="Identificador (ex: IMV001)" required>
+        <input name="address" placeholder="Endereço" required>
+        <input name="owner" placeholder="Proprietário" required>
+        <button>Cadastrar</button>
+      </form>
+    </div>
+    <div>
+      <h2>Transferir propriedade</h2>
+      <form method="post" action="/transfer">
+        <input name="propertyId" placeholder="Identificador" required>
+        <input name="owner" placeholder="Novo proprietário" required>
+        <button>Transferir</button>
+      </form>
+    </div>
+  </div>
+
+  <h2>Imóveis cadastrados</h2>
+  {% if properties %}
+  <table>
+    <tr><th>Identificador</th><th>Endereço</th><th>Proprietário atual</th><th>Cadastrado em</th><th></th></tr>
+    {% for p in properties %}
+    <tr>
+      <td>{{ p.propertyId }}</td>
+      <td>{{ p.address }}</td>
+      <td>{{ p.owner }}</td>
+      <td>{{ p.registeredAt }}</td>
+      <td><a href="/?history={{ p.propertyId | urlencode }}#historico">histórico</a></td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Nenhum imóvel cadastrado.</p>
+  {% endif %}
+
+  <h2 id="historico">Histórico de propriedade</h2>
+  <form method="get" action="/#historico">
+    <input name="history" placeholder="Identificador" value="{{ history_id }}" required>
+    <button>Consultar</button>
+  </form>
+  {% if history is not none %}
+    {% if history %}
+    <table>
+      <tr><th>Bloco</th><th>Data e hora</th><th>Operação</th><th>Proprietário</th></tr>
+      {% for b in history %}
+      <tr>
+        <td>#{{ b.index }}</td>
+        <td>{{ b.timestamp }}</td>
+        <td>{{ "Cadastro" if b.data.operation == "REGISTER" else "Transferência" }}</td>
+        <td>{{ b.data.owner }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}
+    <p>Nenhum registro para {{ history_id }}.</p>
+    {% endif %}
+  {% endif %}
+
+  <h2 id="integridade">Verificação de integridade</h2>
+  <form method="get" action="/#integridade">
+    <input type="hidden" name="verify" value="1">
+    <button>Verificar integridade da blockchain</button>
+  </form>
+  {% if validation %}
+  <table>
+    <tr><th>Nó</th><th>Resultado</th><th>Detalhe</th></tr>
+    {% for v in validation %}
+    <tr>
+      <td>{{ v.node }}</td>
+      {% if v.valid is none %}
+      <td class="down">Indisponível</td>
+      {% elif v.valid %}
+      <td class="up">Cadeia válida</td>
+      {% else %}
+      <td class="down">Cadeia inválida</td>
+      {% endif %}
+      <td>{{ v.error or "" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  <h2>Blockchain</h2>
+  <table>
+    <tr><th>#</th><th>Data e hora</th><th>Dados</th><th>Hash anterior</th><th>Hash</th></tr>
+    {% for b in chain %}
+    <tr>
+      <td>{{ b.index }}</td>
+      <td>{{ b.timestamp }}</td>
+      <td><code>{{ b.data | tojson }}</code></td>
+      <td><code title="{{ b.previousHash }}">{{ b.previousHash[:16] }}…</code></td>
+      <td><code title="{{ b.hash }}">{{ b.hash[:16] }}…</code></td>
+    </tr>
+    {% endfor %}
+  </table>
+</body>
+</html>

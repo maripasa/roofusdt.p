@@ -17,6 +17,8 @@ services:
     build: ./web
     environment:
       WEB_NAME: WEB-01
+      NODE_URLS: http://node1:5001,http://node2:5001,http://node3:5001
+      COORDINATOR_URL: http://node1:5001
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
       interval: 5s
@@ -27,6 +29,8 @@ services:
     build: ./web
     environment:
       WEB_NAME: WEB-02
+      NODE_URLS: http://node1:5001,http://node2:5001,http://node3:5001
+      COORDINATOR_URL: http://node1:5001
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2)"]
       interval: 5s
@@ -40,6 +44,7 @@ services:
     environment:
       NODE_NAME: NODE-01
       NODE_ROLE: coordinator
+      PEERS: http://node2:5001,http://node3:5001
     volumes:
       - blockchain1:/data
     healthcheck:
@@ -55,6 +60,7 @@ services:
     environment:
       NODE_NAME: NODE-02
       NODE_ROLE: replica
+      COORDINATOR_URL: http://node1:5001
     volumes:
       - blockchain2:/data
     healthcheck:
@@ -70,6 +76,7 @@ services:
     environment:
       NODE_NAME: NODE-03
       NODE_ROLE: replica
+      COORDINATOR_URL: http://node1:5001
     volumes:
       - blockchain3:/data
     healthcheck:
